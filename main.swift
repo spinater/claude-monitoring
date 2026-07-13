@@ -1,4 +1,5 @@
 import Cocoa
+import ServiceManagement
 
 // MARK: - Model  (source: GET /api/oauth/usage -> `limits`, the same data /usage renders)
 
@@ -282,6 +283,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openCoffee() { NSWorkspace.shared.open(coffeeURL) }
 
+    // Start-at-login via the modern login-item API (no LaunchAgent plist needed).
+    var loginEnabled: Bool {
+        if #available(macOS 13.0, *) { return SMAppService.mainApp.status == .enabled }
+        return false
+    }
+    @objc func toggleLogin(_ sender: NSButton) {
+        guard #available(macOS 13.0, *) else { return }
+        do {
+            if sender.state == .on { try SMAppService.mainApp.register() }
+            else { try SMAppService.mainApp.unregister() }
+        } catch {
+            sender.state = loginEnabled ? .on : .off   // revert on failure
+            NSSound.beep()
+        }
+    }
+
     func refresh(force: Bool) {
         if fetchInProgress { render(); return }                                   // concurrency guard
         if let until = rateLimitUntil, Date() < until { render(); return }        // honor 429 backoff
@@ -399,18 +416,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         // Footer
+        // Settings row: Start-at-login (left) + Countdown format (right).
+        func checkbox(_ title: String, _ on: Bool, _ action: Selector) -> NSButton {
+            let b = NSButton(checkboxWithTitle: title, target: self, action: action)
+            b.controlSize = .small; b.font = .systemFont(ofSize: 11)
+            b.contentTintColor = NSColor(white: 0.7, alpha: 1)
+            b.state = on ? .on : .off; b.sizeToFit()
+            return b
+        }
+        let login = checkbox("Start at login", loginEnabled, #selector(toggleLogin(_:)))
+        login.frame = NSRect(x: P, y: y, width: login.frame.width, height: 18)
+        content.addSubview(login)
+        let fmt = checkbox("Countdown", useCountdown, #selector(toggleFormat(_:)))
+        fmt.frame = NSRect(x: W - P - fmt.frame.width, y: y, width: fmt.frame.width, height: 18)
+        content.addSubview(fmt)
+        y += 26
+
         let quit = NSButton(frame: NSRect(x: P, y: y, width: 60, height: 22))
         quit.title = "Quit"; quit.bezelStyle = .rounded; quit.controlSize = .small
         quit.target = NSApp; quit.action = #selector(NSApplication.terminate(_:))
         content.addSubview(quit)
-        // Reset-format toggle (checked = countdown, unchecked = actual time, the default).
-        let fmt = NSButton(checkboxWithTitle: "Countdown", target: self, action: #selector(toggleFormat(_:)))
-        fmt.controlSize = .small; fmt.font = .systemFont(ofSize: 11)
-        fmt.contentTintColor = NSColor(white: 0.7, alpha: 1)
-        fmt.state = useCountdown ? .on : .off
-        fmt.sizeToFit()
-        fmt.frame = NSRect(x: W - P - fmt.frame.width, y: y + 2, width: fmt.frame.width, height: 18)
-        content.addSubview(fmt)
         y += 30
 
         // Buy me a coffee — the coffee.JPG image, clickable, centered.
