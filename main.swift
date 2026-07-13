@@ -69,10 +69,10 @@ struct Limit: Decodable {
         let f = DateFormatter(); f.dateFormat = "HH:mm"
         return f.string(from: d)
     }
-    var resetAbsolute: String {   // popover actual time, with weekday if not today
+    var resetClockFull: String {   // popover actual time, with weekday if not today
         guard let d = resets_at?.date else { return "" }
         let f = DateFormatter(); f.dateFormat = Calendar.current.isDateInToday(d) ? "HH:mm" : "EEE HH:mm"
-        return "Resets \(f.string(from: d))"
+        return f.string(from: d)
     }
 }
 
@@ -224,6 +224,19 @@ final class BarView: NSView {
 /// Flipped so we can lay out top-to-bottom with simple frames.
 final class Flipped: NSView { override var isFlipped: Bool { true } }
 
+// ponytail: set this to your Buy Me a Coffee page.
+let coffeeURL = URL(string: "https://www.buymeacoffee.com/spinater")!
+
+/// coffee.JPG, from the app bundle (build.sh copies it into Resources), with a dev-run fallback.
+func coffeeImage() -> NSImage? {
+    if let p = Bundle.main.path(forResource: "coffee", ofType: "jpg")
+            ?? Bundle.main.path(forResource: "coffee", ofType: "JPG") {
+        return NSImage(contentsOfFile: p)
+    }
+    let cwd = FileManager.default.currentDirectoryPath
+    return NSImage(contentsOfFile: "\(cwd)/coffee.JPG") ?? NSImage(contentsOfFile: "\(cwd)/coffee.jpg")
+}
+
 // MARK: - App
 
 class AppDelegate: NSObject, NSApplicationDelegate {
@@ -267,6 +280,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         useCountdown = (sender.state == .on)
         render()   // redraw tray + popover with the new reset format
     }
+
+    @objc func openCoffee() { NSWorkspace.shared.open(coffeeURL) }
 
     func refresh(force: Bool) {
         if fetchInProgress { render(); return }                                   // concurrency guard
@@ -367,10 +382,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 text(l.label, 13, NSColor(white: 0.95, alpha: 1), bold: true, w: 190)
                 text("\(l.percent)%", 13, l.color, bold: true, align: .right)
                 y += 19
-                // Line 2 (under the percentage): reset — countdown or actual time per user setting.
-                let resetStr = useCountdown ? l.resetText : l.resetAbsolute
-                if !resetStr.isEmpty {
-                    text(resetStr, 11, NSColor(white: 0.55, alpha: 1), align: .right, h: 14)
+                // Line 2 (under the percentage): always show BOTH countdown and actual time here.
+                // (The tray toggle only affects the menu-bar line, not this panel.)
+                if !l.resetText.isEmpty {
+                    text("\(l.resetText) · \(l.resetClockFull)", 11, NSColor(white: 0.55, alpha: 1), align: .right, h: 14)
                     y += 16
                 }
                 let bar = BarView(frame: NSRect(x: P, y: y, width: cw, height: 7))
@@ -397,7 +412,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         fmt.sizeToFit()
         fmt.frame = NSRect(x: W - P - fmt.frame.width, y: y + 2, width: fmt.frame.width, height: 18)
         content.addSubview(fmt)
-        y += 22 + P
+        y += 30
+
+        // Buy me a coffee — the coffee.JPG image, clickable, centered.
+        if let coffee = coffeeImage() {
+            let iw: CGFloat = 110, ih = (iw * coffee.size.height / max(1, coffee.size.width)).rounded()
+            let cap = NSTextField(labelWithString: "☕ Buy me a coffee")
+            cap.font = .systemFont(ofSize: 11); cap.textColor = NSColor(white: 0.6, alpha: 1)
+            cap.alignment = .center; cap.frame = NSRect(x: P, y: y, width: cw, height: 14)
+            content.addSubview(cap); y += 18
+            let btn = NSButton(frame: NSRect(x: (W - iw) / 2, y: y, width: iw, height: ih))
+            btn.isBordered = false; btn.imageScaling = .scaleProportionallyUpOrDown
+            btn.image = coffee; btn.imagePosition = .imageOnly; btn.title = ""
+            btn.toolTip = "Buy me a coffee"; btn.target = self; btn.action = #selector(openCoffee)
+            content.addSubview(btn); y += ih + 4
+        }
+        y += P
 
         content.frame = NSRect(x: 0, y: 0, width: W, height: y)
         popover.contentViewController!.view = content

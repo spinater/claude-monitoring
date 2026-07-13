@@ -7,8 +7,9 @@ rm -rf "$APP" ClaudeTray
 
 swiftc main.swift -O -o ClaudeTray -framework Cocoa
 
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/Info.plist"
+[ -f coffee.JPG ] && cp coffee.JPG "$APP/Contents/Resources/coffee.jpg"
 mv ClaudeTray "$APP/Contents/MacOS/ClaudeTray"
 
 echo "Built $(pwd)/$APP"
