@@ -1,4 +1,4 @@
-# ClaudeTray
+# a simple claude usage monitoring
 
 macOS menu-bar app for Claude subscription usage. Slim vertical gauge + % for the
 **current session** (5-hour window). Click it for a dark panel listing **every active limit**
@@ -7,6 +7,8 @@ reset times, plus a refresh button and last-updated time. Numbers come from the 
 `/api/oauth/usage` data Claude Code's `/usage` renders (`limits` array), so they match.
 
 Requires macOS 13+.
+
+<p align="center"><img src="example_app.png" alt="ClaudeTray screenshot" width="360"></p>
 
 ## Install
 Grab `ClaudeTray.dmg` from [Releases](../../releases), drag ClaudeTray to Applications, and open it.
