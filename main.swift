@@ -224,8 +224,7 @@ final class BarView: NSView {
 /// Flipped so we can lay out top-to-bottom with simple frames.
 final class Flipped: NSView { override var isFlipped: Bool { true } }
 
-// ponytail: set this to your Buy Me a Coffee page.
-let coffeeURL = URL(string: "https://www.buymeacoffee.com/spinater")!
+let coffeeURL = URL(string: "https://buymeacoffee.com/spinater")!
 
 /// coffee.JPG, from the app bundle (build.sh copies it into Resources), with a dev-run fallback.
 func coffeeImage() -> NSImage? {
@@ -426,6 +425,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             btn.image = coffee; btn.imagePosition = .imageOnly; btn.title = ""
             btn.toolTip = "Buy me a coffee"; btn.target = self; btn.action = #selector(openCoffee)
             content.addSubview(btn); y += ih + 4
+            // Clickable text link under the QR.
+            let link = NSButton(title: "buymeacoffee.com/spinater", target: self, action: #selector(openCoffee))
+            link.isBordered = false
+            link.attributedTitle = NSAttributedString(string: "buymeacoffee.com/spinater", attributes: [
+                .font: NSFont.systemFont(ofSize: 11),
+                .foregroundColor: NSColor(red: 0.42, green: 0.7, blue: 1.0, alpha: 1),
+                .underlineStyle: NSUnderlineStyle.single.rawValue])
+            link.frame = NSRect(x: P, y: y, width: cw, height: 16)
+            (link.cell as? NSButtonCell)?.alignment = .center
+            content.addSubview(link); y += 20
         }
         y += P
 
