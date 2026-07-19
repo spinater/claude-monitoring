@@ -245,6 +245,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var timer: Timer?
     var lastUpdated: Date?           // time of last successful fetch
     var lastFetchAt: Date?           // time of last fetch attempt (for throttling)
+    var lastRefreshClick: Date?      // time the user last clicked the refresh button
     var cachedLimits: [Limit] = []   // last good data — keep showing it on transient failures
     var lastError: FetchError?
     var rateLimitUntil: Date?        // honor 429 Retry-After: no API calls until this passes
@@ -274,7 +275,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc func manualRefresh() { refresh(force: true) }
+    @objc func manualRefresh() {
+        lastRefreshClick = Date()   // record the click so the user sees feedback even if throttled
+        refresh(force: true)
+        render()                    // ensure the click time shows immediately
+    }
 
     @objc func toggleFormat(_ sender: NSButton) {
         useCountdown = (sender.state == .on)
@@ -302,8 +307,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func refresh(force: Bool) {
         if fetchInProgress { render(); return }                                   // concurrency guard
         if let until = rateLimitUntil, Date() < until { render(); return }        // honor 429 backoff
-        // Throttle: don't refetch within 60s of the last attempt unless forced (button/timer).
-        if !force, let t = lastFetchAt, Date().timeIntervalSince(t) < 60 { render(); return }
+        // Throttle so the button can't hammer the endpoint into a 429: 60s normally, but even a
+        // forced click keeps a 15s floor between real API calls.
+        let minGap = force ? 15.0 : 60.0
+        if let t = lastFetchAt, Date().timeIntervalSince(t) < minGap { render(); return }
         lastFetchAt = Date(); fetchInProgress = true
         DispatchQueue.global(qos: .utility).async {
             let r = Result { try fetchUsage() }
@@ -380,11 +387,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         content.addSubview(refreshBtn)
         y += 22
 
+        let df = DateFormatter(); df.dateFormat = "h:mm:ss a"
         if let u = lastUpdated {
-            let df = DateFormatter(); df.dateFormat = "h:mm:ss a"
             text("Updated \(df.string(from: u))", 11, NSColor(white: 0.55, alpha: 1), align: .right, h: 14)
         }
-        y += 20
+        y += 16
+        if let c = lastRefreshClick {
+            text("Last refresh clicked \(df.string(from: c))", 10, NSColor(white: 0.45, alpha: 1), align: .right, h: 13)
+            y += 15
+        } else { y += 4 }
 
         // Stale banner: last fetch failed but we still have older data to show.
         if let e = lastError, !cachedLimits.isEmpty {
